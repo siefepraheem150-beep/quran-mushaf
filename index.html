@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>المصحف الشريف</title>
+<style>
+:root{--bg:#f3efe4;--panel:#fbf8ef;--ink:#1f2a24;--muted:#6b7a70;--accent:#1d5c46;--line:#d8d0b8;--gold:#b08a2e}
+@media (prefers-color-scheme:dark){:root{--bg:#121916;--panel:#1a2420;--ink:#e8e4d4;--muted:#93a39a;--accent:#6fc2a0;--line:#2f3d36;--gold:#d4ad4e}}
+:root[data-theme=light]{--bg:#f3efe4;--panel:#fbf8ef;--ink:#1f2a24;--muted:#6b7a70;--accent:#1d5c46;--line:#d8d0b8;--gold:#b08a2e}
+:root[data-theme=dark]{--bg:#121916;--panel:#1a2420;--ink:#e8e4d4;--muted:#93a39a;--accent:#6fc2a0;--line:#2f3d36;--gold:#d4ad4e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:"Amiri","Scheherazade New","Traditional Arabic",serif}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:2px solid var(--gold);padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+h1{font-size:1.3rem;margin:0 0 0 auto;color:var(--accent)}
+input,select,button{font:inherit;font-size:1rem;padding:6px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--ink)}
+button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--accent)}
+.layout{display:flex;max-width:1100px;margin:0 auto}
+nav{width:250px;flex:none;height:calc(100vh - 60px);position:sticky;top:60px;overflow:auto;border-left:1px solid var(--line);padding:8px}
+nav button{display:flex;width:100%;justify-content:space-between;text-align:right;border:0;background:none;padding:8px 10px;border-radius:6px}
+nav button:hover,nav button.on{background:var(--panel);color:var(--accent)}
+nav small{color:var(--muted)}
+main{flex:1;padding:20px 22px 140px;min-width:0}
+.sname{text-align:center;font-size:2rem;color:var(--accent);border:2px double var(--gold);border-radius:12px;padding:10px;margin:0 0 18px;background:var(--panel)}
+.bism{text-align:center;font-size:1.7rem;margin:0 0 18px}
+.text{font-size:var(--fs,1.9rem);line-height:2.3;text-align:justify}
+.ay{cursor:pointer;border-radius:6px}.ay:hover{background:var(--panel)}
+.num{display:inline-flex;align-items:center;justify-content:center;min-width:1.9em;height:1.9em;margin:0 4px;font-size:.55em;color:var(--gold);border:1.5px solid var(--gold);border-radius:50%;font-family:system-ui}
+.ay.hl{background:color-mix(in srgb,var(--gold) 28%,transparent)}
+.pn{display:flex;justify-content:space-between;margin-top:26px}
+.msg{text-align:center;color:var(--muted);padding:40px 0}
+.res{padding:12px;border-bottom:1px solid var(--line);cursor:pointer}.res:hover{background:var(--panel)}
+.res small{color:var(--accent)}
+#tg{display:none}
+.w{border-radius:4px;transition:background .2s,filter .3s}
+.w.ok{color:var(--accent)}
+.w.bad{background:#d9534f33;color:#d9534f;text-decoration:underline wavy}
+.w.miss{background:#d4a02a40}
+.w.cur{background:color-mix(in srgb,var(--gold) 35%,transparent)}
+main.hide .w:not(.ok):not(.bad):not(.miss){filter:blur(7px)}
+#rb{position:fixed;bottom:0;left:0;right:0;z-index:6;background:var(--panel);border-top:2px solid var(--gold);padding:10px 14px calc(10px + env(safe-area-inset-bottom,0px));display:none;gap:10px;align-items:center;flex-wrap:wrap}
+#rb.on{display:flex}
+#msg{flex:1 1 100%;font-size:1.1rem;min-height:1.6em}
+#live{flex:1 1 100%;color:var(--muted);font-size:.9rem;min-height:1.2em}
+#rb label{display:flex;gap:5px;align-items:center;font-size:.95rem}
+.rec{background:#d9534f;color:#fff;border-color:#d9534f}
+@media(max-width:760px){nav{display:none;position:fixed;inset:60px 0 0 30%;z-index:4;background:var(--panel);height:auto;width:auto}nav.open{display:block}#tg{display:inline-block}.text{--fs:1.6rem}}
+</style>
+</head>
+<body>
+<header>
+<h1>المصحف الشريف</h1>
+<button id="tg" aria-label="قائمة السور">☰ السور</button>
+<form id="sf" style="display:flex;gap:6px"><input id="q" type="search" placeholder="ابحث في القرآن" aria-label="بحث"><button>بحث</button></form>
+<button id="fp" aria-label="تكبير الخط">أ+</button><button id="fm" aria-label="تصغير الخط">أ−</button><button id="th" aria-label="تبديل الوضع">◐</button><button id="rc">🎙 تسميع</button>
+</header>
+<div class="layout"><nav id="nav" aria-label="السور"></nav><main id="main"><p class="msg">جارٍ التحميل…</p></main></div>
+<div id="rb"><div id="msg" aria-live="polite"></div><div id="live"></div>
+<button id="go">ابدأ التسميع</button>
+<label><input type="checkbox" id="hd"> إخفاء النص (للحفظ)</label>
+<label><input type="checkbox" id="sp" checked> نطق التصحيح</label></div>
+<script>
+const API="https://api.alquran.cloud/v1",ED="quran-uthmani",BISM="بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ";
+const $=s=>document.querySelector(s),main=$("#main"),nav=$("#nav");
+let surahs=[],cur=1,fs=1.9;
+const ad=n=>String(n).replace(/\d/g,d=>"٠١٢٣٤٥٦٧٨٩"[d]);
+const store={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
+async function jget(u){const r=await fetch(u);if(!r.ok)throw 0;return (await r.json()).data}
+function err(){main.innerHTML='<p class="msg">تعذّر الاتصال بالإنترنت. تأكد من الاتصال ثم أعد المحاولة.</p>'}
+function buildNav(){nav.innerHTML=surahs.map(s=>`<button data-n="${s.number}"><span>${ad(s.number)}. ${s.name.replace("سُورَةُ ","")}</span><small>${ad(s.numberOfAyahs)}</small></button>`).join("")}
+nav.onclick=e=>{const b=e.target.closest("button");if(b){open(+b.dataset.n);nav.classList.remove("open")}};
+$("#tg").onclick=()=>nav.classList.toggle("open");
+async function open(n,hl){
+ endAll();say("");cur=n;store.set("quran_surah",n);
+ nav.querySelectorAll("button").forEach(b=>b.classList.toggle("on",+b.dataset.n===n));
+ main.innerHTML='<p class="msg">جارٍ التحميل…</p>';
+ try{
+  const d=await jget(`${API}/surah/${n}/${ED}`);
+  const s=surahs[n-1];
+  let html=`<h2 class="sname">${s.name}</h2>`;
+  if(n!==1&&n!==9)html+=`<p class="bism">${BISM}</p>`;
+  html+='<div class="text">'+d.ayahs.map((a,i)=>{
+   let t=a.text;
+   if(i===0&&n!==1&&t.startsWith(BISM))t=t.slice(BISM.length).trim();
+   return `<span class="ay${hl===a.numberInSurah?" hl":""}" id="a${a.numberInSurah}">${wrap(t)}<span class="num">${ad(a.numberInSurah)}</span></span> `}).join("")+'</div>';
+  html+=`<div class="pn"><button ${n<=1?"disabled":""} onclick="open(${n-1})">السورة السابقة</button><button ${n>=114?"disabled":""} onclick="open(${n+1})">السورة التالية</button></div>`;
+  main.innerHTML=html;document.documentElement.style.setProperty("--fs",fs+"rem");
+  if(hl){const el=$("#a"+hl);el&&el.scrollIntoView({block:"center"})}else scrollTo(0,0);
+ }catch(e){err()}
+}
+window.open=open;
+$("#sf").onsubmit=async e=>{
+ e.preventDefault();const q=$("#q").value.trim();if(!q)return;
+ main.innerHTML='<p class="msg">جارٍ البحث…</p>';
+ try{
+  const r=await fetch(`${API}/search/${encodeURIComponent(q)}/all/ar`);const j=await r.json();
+  if(j.code!==200||!j.data.matches.length){main.innerHTML='<p class="msg">لا توجد نتائج.</p>';return}
+  main.innerHTML=`<p class="msg">${ad(j.data.count)} نتيجة${j.data.count>50?" (عرض أول ٥٠)":""}</p>`+
+   j.data.matches.slice(0,50).map(m=>`<div class="res" onclick="open(${m.surah.number},${m.numberInSurah})"><small>${m.surah.name} — آية ${ad(m.numberInSurah)}</small><div>${m.text}</div></div>`).join("");
+ }catch(e){err()}
+};
+function setFs(d){fs=Math.min(3.2,Math.max(1.2,fs+d));store.set("quran_fs",fs);document.documentElement.style.setProperty("--fs",fs+"rem")}
+$("#fp").onclick=()=>setFs(.2);$("#fm").onclick=()=>setFs(-.2);
+$("#th").onclick=()=>{const r=document.documentElement,dark=getComputedStyle(r).getPropertyValue("--bg").trim()==="#121916";r.dataset.theme=dark?"light":"dark";store.set("quran_theme",r.dataset.theme)};
+(async()=>{
+ const t=store.get("quran_theme");if(t)document.documentElement.dataset.theme=t;
+ const f=parseFloat(store.get("quran_fs"));if(f)fs=f;
+ try{surahs=await jget(`${API}/surah`);buildNav();open(+store.get("quran_surah")||1)}catch(e){err()}
+})();
+
+/* ===== التسميع ===== */
+const norm=s=>s.replace(/[\u0640\u064B-\u065F\u0670\u06D6-\u06ED]/g,"").replace(/[ٱأإآ]/g,"ا").replace(/ى/g,"ي").replace(/ة/g,"ه").replace(/ؤ/g,"و").replace(/ئ/g,"ي").replace(/[^\u0621-\u064A]/g,"");
+function wrap(t){return t.split(/\s+/).filter(Boolean).map(w=>{const n=norm(w);return n?`<span class="w" data-n="${n}">${w}</span>`:w}).join(" ")}
+function lev(a,b){const m=a.length,n=b.length;let p=Array.from({length:n+1},(_,j)=>j);for(let i=1;i<=m;i++){const c=[i];for(let j=1;j<=n;j++)c[j]=Math.min(p[j]+1,c[j-1]+1,p[j-1]+(a[i-1]===b[j-1]?0:1));p=c}return p[n]}
+function same(a,b){if(a===b)return true;const mn=Math.min(a.length,b.length);if(mn<=2)return false;const d=lev(a,b);return mn===3?d<=1:1-d/Math.max(a.length,b.length)>=0.7}
+let words=[],idx=0,errs=0,active=false,pause=false,rec,ctx;
+const bar=$("#rb"),msgEl=$("#msg");
+function say(t){msgEl.textContent=t}
+function beep(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=220;g.gain.value=.15;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.25)}catch(e){}}
+function mark(){words.forEach(w=>w.classList.remove("cur"));const w=words[idx];if(w){w.classList.add("cur");w.scrollIntoView({block:"center",behavior:"smooth"})}}
+function setPos(i){words.forEach((w,j)=>{w.classList.remove("cur","bad","miss");w.classList.toggle("ok",j<i)});idx=i;mark()}
+function speak(t){
+ if(!$("#sp").checked||!window.speechSynthesis)return;
+ pause=true;try{rec&&rec.stop()}catch(e){}
+ const u=new SpeechSynthesisUtterance(t);u.lang="ar-SA";
+ u.onend=u.onerror=()=>{pause=false;if(active)startRec()};
+ speechSynthesis.cancel();speechSynthesis.speak(u);
+}
+function teach(b){
+ errs++;beep();
+ const w=b.want.textContent;
+ if(b.skip){say(`فاتتك كلمة: ${w}`);speak("فاتتك كلمة "+w)}
+ else{b.want.classList.add("bad");say(`قلتَ «${b.said}» والصحيح: ${w} — أعد الكلمة.`);speak("أخطأت. الكلمة الصحيحة "+w)}
+}
+function feed(text){
+ let bad=null;
+ for(const s of text.split(/\s+/).map(norm).filter(Boolean)){
+  if(idx>=words.length)break;
+  let hit=-1;
+  for(let k=0;k<=3&&idx+k<words.length;k++){if(same(s,words[idx+k].dataset.n)){hit=k;break}}
+  if(hit<0){if(!bad)bad={said:s,want:words[idx]};continue}
+  if(hit>0){for(let j=0;j<hit;j++)words[idx+j].classList.add("miss");if(!bad)bad={skip:true,want:words[idx]}}
+  const w=words[idx+hit];w.classList.remove("bad");w.classList.add("ok");idx+=hit+1;
+ }
+ mark();
+ if(idx>=words.length){finish();return}
+ if(bad)teach(bad);else say("أحسنت، تابع…");
+}
+function startRec(){
+ const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+ if(!SR){say("المتصفح لا يدعم التعرف على الصوت. استخدم Chrome أو Edge أو Safari.");stopRec();return}
+ const me=rec=new SR();me.lang="ar-SA";me.continuous=true;me.interimResults=true;
+ me.onresult=e=>{let it="";for(let i=e.resultIndex;i<e.results.length;i++){const r=e.results[i];if(r.isFinal)feed(r[0].transcript);else it+=r[0].transcript}$("#live").textContent=it};
+ me.onerror=e=>{if(e.error==="not-allowed"||e.error==="service-not-allowed"){stopRec();say("لم يُسمح باستخدام الميكروفون. اسمح به من إعدادات المتصفح.")}};
+ me.onend=()=>{if(active&&!pause&&rec===me)try{me.start()}catch(e){}};
+ try{me.start()}catch(e){}
+}
+async function begin(){
+ words=[...main.querySelectorAll(".w[data-n]")];
+ if(!words.length)return;
+ if(idx>=words.length)setPos(0);
+ active=true;$("#go").textContent="إيقاف";$("#go").classList.add("rec");
+ main.classList.toggle("hide",$("#hd").checked);mark();
+ if(!(await askMic())){stopRec();return}
+ if(!active)return;
+ say("اقرأ الآن، وأنا أسمعك.");startRec();
+}
+async function askMic(){
+ if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+  say("المتصفح يمنع الميكروفون في هذه الصفحة. شغّلها من رابط https أو localhost بدل فتح الملف مباشرة.");return false}
+ say("اسمح للمتصفح باستخدام الميكروفون من النافذة التي ستظهر…");
+ try{const st=await navigator.mediaDevices.getUserMedia({audio:true});st.getTracks().forEach(t=>t.stop());return true}
+ catch(e){
+  say(e&&e.name==="NotFoundError"?"لم يتم العثور على ميكروفون في جهازك.":"تم رفض إذن الميكروفون. اضغط على أيقونة القفل 🔒 بجانب العنوان واختر الميكروفون ثم «سماح»، وأعد تحميل الصفحة.");
+  return false}
+}
+function stopRec(){
+ active=false;pause=false;
+ try{rec&&rec.stop()}catch(e){}
+ if(window.speechSynthesis)speechSynthesis.cancel();
+ $("#go").textContent="ابدأ التسميع";$("#go").classList.remove("rec");$("#live").textContent="";
+}
+function finish(){
+ stopRec();main.classList.remove("hide");
+ say(errs?`ما شاء الله، أتممت السورة. عدد التنبيهات: ${ad(errs)}`:"ما شاء الله! أتممت السورة بدون أخطاء.");
+ beepOk();
+}
+function beepOk(){try{ctx=ctx||new (window.AudioContext||window.webkitAudioContext)();const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=660;g.gain.value=.12;o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.2)}catch(e){}}
+function endAll(){
+ stopRec();words.forEach(w=>w.className="w");words=[];idx=0;errs=0;main.classList.remove("hide");
+}
+$("#rc").onclick=()=>{
+ const on=!bar.classList.contains("on");bar.classList.toggle("on",on);
+ if(on)say("اضغط «ابدأ التسميع» ثم اقرأ، أو اضغط على أي آية لتبدأ منها.");else{endAll();say("")}
+};
+$("#go").onclick=()=>active?stopRec():begin();
+$("#hd").onchange=()=>{if(active)main.classList.toggle("hide",$("#hd").checked)};
+main.addEventListener("click",e=>{
+ const ay=e.target.closest(".ay");if(!ay||!bar.classList.contains("on"))return;
+ if(!words.length)words=[...main.querySelectorAll(".w[data-n]")];
+ const first=ay.querySelector(".w[data-n]");if(!first)return;
+ setPos(words.indexOf(first));errs=0;say("ابدأ القراءة من هذه الآية.");
+});
+</script>
+</body>
+</html>
